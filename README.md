@@ -118,6 +118,14 @@ author: "Jane Doe"
 
 - **Lazy-loaded content**: When using scroll offsets, websnap attempts to disable lazy loading and preload images before scrolling. However, JS-based lazy loading may still cause layout differences compared to a fully-scrolled browser session.
 
+## Testing
+
+```bash
+python3 tests/test_fetch.py
+```
+
+Loads a list of real sites with websnap and checks that each one returns HTTP 200 with its real content rather than a block page. Run it after changing anything that affects how websnap looks to a server, such as the user-agent (`CHROME_VERSION` in `websnap_capture.py`), the HTTP headers, or the browser launch flags. The tests use the network, so a failure can also mean a site is down or has changed.
+
 ## Claude Code Skill
 
 This repo includes a Claude Code skill that enables the `/websnap` command. To install:

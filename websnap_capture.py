@@ -15,6 +15,12 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 
+# The Chrome major version websnap claims to be, in both the User-Agent and
+# sec-ch-ua. Keep it near current stable Chrome: some servers reject old
+# versions outright (swicorps.org returns 403 below Chrome 140). Run
+# tests/test_fetch.py after changing it.
+CHROME_VERSION = "157"
+
 # Headers that a real Chrome/Brave browser sends on every navigation request.
 # These must be set at the HTTP layer (Playwright extra_http_headers), not JS.
 DEFAULT_HEADERS = {
@@ -26,7 +32,7 @@ DEFAULT_HEADERS = {
     "Sec-Fetch-User": "?1",
     "Sec-GPC": "1",
     "Upgrade-Insecure-Requests": "1",
-    "sec-ch-ua": '"Not:A-Brand";v="99", "Chromium";v="131"',
+    "sec-ch-ua": f'"Not:A-Brand";v="99", "Chromium";v="{CHROME_VERSION}"',
     "sec-ch-ua-mobile": "?0",
     "sec-ch-ua-platform": '"macOS"',
 }
@@ -34,7 +40,7 @@ DEFAULT_HEADERS = {
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
     "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/131.0.0.0 Safari/537.36"
+    f"Chrome/{CHROME_VERSION}.0.0.0 Safari/537.36"
 )
 
 # Directory holding this script, the vendor/ libraries, and websnap_markdown.js.
