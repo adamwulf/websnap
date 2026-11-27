@@ -118,6 +118,8 @@ author: "Jane Doe"
 
 - **Lazy-loaded content**: When using scroll offsets, websnap attempts to disable lazy loading and preload images before scrolling. However, JS-based lazy loading may still cause layout differences compared to a fully-scrolled browser session.
 
+- **Pages that never stop loading**: After the page loads, websnap waits up to 10 seconds for its network activity to stop, then captures the page as it is. A page that keeps polling in the background (CarMax, for example) is captured after that wait, and anything it loads later is missed.
+
 ## Testing
 
 ```bash

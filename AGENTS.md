@@ -41,7 +41,8 @@ Flow:
 6. Calls `websnap_capture.py` with appropriate flags (omits height for `-f` full page mode)
 7. When scroll offsets are provided, injects JavaScript to scroll before capture (adds 1s delay)
 8. `websnap_capture.py` sets realistic HTTP-layer headers (Accept, Accept-Language, Sec-Fetch-*, sec-ch-ua, etc.) via Playwright's `extra_http_headers` to bypass anti-bot systems like Akamai. The default User-Agent and `sec-ch-ua` both take their Chrome version from `CHROME_VERSION` there, which must stay near current stable Chrome: some servers reject old versions (swicorps.org returns 403 below Chrome 140). `websnap` passes `--user-agent` only for `-u`.
-9. Outputs only the file path to stdout for piping
+9. `websnap_capture.py` waits for the page's load event, then up to 10s (`NETWORK_IDLE_TIMEOUT_MS`) for the network to go quiet (Playwright's `networkidle`), and captures anyway if it never does. Pages that keep polling, like CarMax, never go quiet, and a hard `networkidle` wait used to fail on them after 30s.
+10. Outputs only the file path to stdout for piping
 
 ### Markdown extraction (`--format md`)
 

@@ -12,8 +12,14 @@ import os
 import sys
 from pathlib import Path
 
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
 
+
+# How long to wait, once the page has loaded, for its network to go quiet
+# (networkidle) so late content can arrive. Some pages never go quiet because
+# they keep polling (CarMax), so after this the page is captured as it is.
+NETWORK_IDLE_TIMEOUT_MS = 10_000
 
 # The Chrome major version websnap claims to be, in both the User-Agent and
 # sec-ch-ua. Keep it near current stable Chrome: some servers reject old
@@ -162,7 +168,11 @@ def main():
             )
             target = args.base_url or Path(os.path.abspath(args.url)).as_uri()
 
-        page.goto(target, wait_until="networkidle")
+        page.goto(target, wait_until="load")
+        try:
+            page.wait_for_load_state("networkidle", timeout=NETWORK_IDLE_TIMEOUT_MS)
+        except PlaywrightTimeoutError:
+            pass  # the page never went quiet; capture what has loaded
 
         # JS-only mode: run script and print result
         if args.run_js:
@@ -173,7 +183,7 @@ def main():
             return
 
         # Markdown mode: extract the rendered page as Markdown and write it out.
-        # Runs after the page has rendered (goto waited for networkidle) so the
+        # Runs after the page has rendered (load, then the networkidle wait) so the
         # full-page fallback's getClientRects()/getComputedStyle checks see real
         # layout.
         if args.markdown:
