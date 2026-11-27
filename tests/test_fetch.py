@@ -50,9 +50,10 @@ CASES = [
     ("https://www.cloudflare.com/learning/ddos/what-is-a-ddos-attack/",
      "distributed denial-of-service",
      "Cloudflare"),
-    # CarMax pages keep making background requests and never go quiet, so
-    # this case also covers websnap capturing a page once its networkidle
-    # wait runs out (NETWORK_IDLE_TIMEOUT_MS), rather than failing.
+    # CarMax pages keep making background requests and often never go quiet,
+    # so this case usually also covers websnap capturing a page once its
+    # networkidle wait runs out (NETWORK_IDLE_TIMEOUT_MS), rather than
+    # failing. Not always: on some runs this page does go idle in time.
     ("https://www.carmax.com/about-carmax", "largest retailer of used cars",
      "Akamai bot detection: needs the browser-like HTTP headers"),
     ("https://swicorps.org/", "Gather insight on invention and innovation",
