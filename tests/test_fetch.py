@@ -22,36 +22,46 @@ WEBSNAP = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "websnap"
 )
 
-# Evaluated in the loaded page: the document's HTTP status and its text.
+# Evaluated in the loaded page: the document's HTTP status, its text, and
+# enough of it to tell a block page apart in a failure message.
 PROBE_JS = (
     "JSON.stringify({"
     "status: performance.getEntriesByType('navigation')[0].responseStatus, "
-    "text: document.documentElement.textContent"
+    "title: document.title, "
+    "text: document.documentElement.textContent, "
+    "excerpt: document.body ? document.body.innerText.slice(0, 300) : ''"
     "})"
 )
 
 # (url, text the real page contains, why the site is in the list)
+#
+# The expected text comes from the page body, never just the site's name: a
+# block or challenge page usually shows the name too ("Performance & security
+# by Cloudflare"), so the name can't tell the real page from a block page.
 CASES = [
     ("https://example.com/", "Example Domain",
      "control: no bot protection"),
-    ("https://en.wikipedia.org/wiki/Web_scraping", "Web scraping",
+    ("https://en.wikipedia.org/wiki/Web_scraping", "web harvesting",
      "large site behind its own CDN"),
-    ("https://github.com/", "GitHub",
+    ("https://github.com/git/git", "Git Source Code Mirror",
      "large site behind its own CDN"),
-    ("https://medium.com/", "Medium",
+    ("https://medium.com/", "A place to read, write, and deepen your understanding",
      "Cloudflare"),
-    ("https://www.cloudflare.com/", "Cloudflare",
+    ("https://www.cloudflare.com/learning/ddos/what-is-a-ddos-attack/",
+     "distributed denial-of-service",
      "Cloudflare"),
-    # Not /cars or the homepage: they often never reach networkidle, so
-    # websnap times out on them whatever the user-agent.
-    ("https://www.carmax.com/about-carmax", "CarMax",
+    # CarMax pages keep making background requests, so they can miss
+    # websnap's networkidle wait and time out whatever the user-agent: /cars
+    # and the homepage usually do, and this page sometimes does.
+    ("https://www.carmax.com/about-carmax", "largest retailer of used cars",
      "Akamai bot detection: needs the browser-like HTTP headers"),
-    ("https://swicorps.org/", "Southwest I-Corps",
+    ("https://swicorps.org/", "Gather insight on invention and innovation",
      "nginx returns 403 to user-agents older than Chrome 140"),
-    ("https://swicorps.org/news/", "Southwest I-Corps",
+    ("https://swicorps.org/news/", "Older posts",
      "same site: a listing page"),
-    ("https://swicorps.org/feed/", "Southwest I-Corps",
-     "same site: the RSS feed, an XML document rather than HTML"),
+    ("https://swicorps.org/feed/", "<rss version=",
+     "same site: the RSS feed, served as application/rss+xml, which "
+     "Chromium shows as a plain-text page of the raw XML"),
 ]
 
 
@@ -65,8 +75,12 @@ class FetchTest(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
                 page = json.loads(result.stdout)
-                self.assertEqual(page["status"], 200)
-                self.assertIn(expected_text, page["text"])
+                # Not assertIn: its message would print the whole page text,
+                # which runs to hundreds of KB on these sites.
+                seen = f"title {page['title']!r}, text starts {page['excerpt']!r}"
+                self.assertEqual(page["status"], 200, seen)
+                if expected_text not in page["text"]:
+                    self.fail(f"{expected_text!r} not found; {seen}")
 
 
 if __name__ == "__main__":
