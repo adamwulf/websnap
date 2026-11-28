@@ -60,7 +60,7 @@ The submodule is not checked out in a new worktree, and a pull or `git rebase ma
 
 ### `--no-js`
 
-Sets Playwright's `java_script_enabled=False` on the context, so the page's own scripts never run and a client-side SPA can't rewrite the server-rendered HTML before capture. Works for both formats. It's essential for archived SPA snapshots (e.g. a Wayback `id_/` Medium URL): the raw HTML is server-rendered with the article, but Medium's client JS otherwise hydrates the DOM into its own 404. Because the Markdown libraries are injected over the evaluate channel (above), Readability still runs under `--no-js`. Do not use it on genuinely client-rendered sites — they need their scripts to build the content at all.
+Sets Playwright's `java_script_enabled=False` on the context, so the page's own scripts never run and a client-side SPA can't rewrite the server-rendered HTML before capture. Works for both formats. It's essential for archived SPA snapshots (e.g. a Wayback `id_/` Medium URL): the raw HTML is server-rendered with the article, but Medium's client JS otherwise hydrates the DOM into its own 404. Because the Markdown libraries are injected over the evaluate channel (above), Readability still runs under `--no-js`. Under `--no-js`, `setTimeout` and `requestAnimationFrame` callbacks scheduled from `page.evaluate` never fire (Promise callbacks still do), and `page.evaluate` has no timeout, so anything websnap injects must not wait on a timer, or the capture hangs with no error. freezedry-webpage's `LIBRARY.md` holds its Markdown core to the same rule. Do not use it on genuinely client-rendered sites — they need their scripts to build the content at all.
 
 ### Local file input and `--base-url`
 
