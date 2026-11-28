@@ -1,0 +1,3 @@
+[submodule "vendor/freezedry-webpage"]
+	path = vendor/freezedry-webpage
+	url = https://github.com/adamwulf/freezedry-webpage.git
