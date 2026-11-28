@@ -17,9 +17,6 @@ NO_JS=""
 BASE_URL=""
 URL=""
 
-# Default user-agent mimics a real Chrome browser to avoid bot detection
-DEFAULT_USER_AGENT="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-
 show_help() {
     echo "websnap - Take screenshots of web pages using shot-scraper"
     echo ""
@@ -162,9 +159,6 @@ if [ -n "$BASE_URL" ]; then
     esac
 fi
 
-# Resolve user-agent: explicit flag > default
-EFFECTIVE_UA="${USER_AGENT:-$DEFAULT_USER_AGENT}"
-
 # Path to the Playwright-based capture script (same directory as websnap)
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 CAPTURE_SCRIPT="${SCRIPT_DIR}/websnap_capture.py"
@@ -184,7 +178,7 @@ if [ -n "$RUN_JS" ]; then
     "$VENV_PYTHON" "$CAPTURE_SCRIPT" "$URL" \
         --run-js "$RUN_JS" \
         ${BASE_URL:+--base-url "$BASE_URL"} \
-        --user-agent "$EFFECTIVE_UA"
+        ${USER_AGENT:+--user-agent "$USER_AGENT"}
     exit 0
 fi
 
@@ -220,7 +214,7 @@ if [ "$FORMAT" = "md" ]; then
         --output "$OUTPUT_PATH" \
         ${NO_JS:+--no-js} \
         ${BASE_URL:+--base-url "$BASE_URL"} \
-        --user-agent "$EFFECTIVE_UA" > /dev/null
+        ${USER_AGENT:+--user-agent "$USER_AGENT"} > /dev/null
     echo "${OUTPUT_PATH}"
     exit 0
 fi
@@ -228,7 +222,11 @@ fi
 OUTPUT_PATH="/tmp/${FILENAME}.png"
 
 # Build the capture command arguments
-CAPTURE_ARGS=("$URL" --width "$WIDTH" --output "$OUTPUT_PATH" --reduced-motion --user-agent "$EFFECTIVE_UA")
+CAPTURE_ARGS=("$URL" --width "$WIDTH" --output "$OUTPUT_PATH" --reduced-motion)
+
+if [ -n "$USER_AGENT" ]; then
+    CAPTURE_ARGS+=(--user-agent "$USER_AGENT")
+fi
 
 if [ -n "$NO_JS" ]; then
     CAPTURE_ARGS+=(--no-js)

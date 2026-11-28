@@ -30,6 +30,7 @@ Files:
 - `websnap_capture.py` (Python) — Playwright-based capture with realistic HTTP headers
 - `websnap_markdown.js` — in-page Markdown extraction pipeline (used by `--format md`)
 - `vendor/` — third-party libraries injected for Markdown extraction (Readability, Turndown, Turndown GFM plugin); see `vendor/README.md` for versions/provenance
+- `tests/test_fetch.py` — live checks that websnap still loads a list of real sites (HTTP 200 plus expected page text); run `python3 tests/test_fetch.py` after any change to the user-agent, headers, or launch flags
 
 Flow:
 1. `websnap` parses command-line arguments for URL, dimensions, scroll offsets, output format, and mode flags
@@ -39,8 +40,9 @@ Flow:
 5. Otherwise (png): generates output filename from URL (saved to `/tmp/`)
 6. Calls `websnap_capture.py` with appropriate flags (omits height for `-f` full page mode)
 7. When scroll offsets are provided, injects JavaScript to scroll before capture (adds 1s delay)
-8. `websnap_capture.py` sets realistic HTTP-layer headers (Accept, Accept-Language, Sec-Fetch-*, sec-ch-ua, etc.) via Playwright's `extra_http_headers` to bypass anti-bot systems like Akamai
-9. Outputs only the file path to stdout for piping
+8. `websnap_capture.py` sets realistic HTTP-layer headers (Accept, Accept-Language, Sec-Fetch-*, sec-ch-ua, etc.) via Playwright's `extra_http_headers` to bypass anti-bot systems like Akamai. The default User-Agent and `sec-ch-ua` both take their Chrome version from `CHROME_VERSION` there, which must stay near current stable Chrome: some servers reject old versions (swicorps.org returns 403 below Chrome 140). `websnap` passes `--user-agent` only for `-u`.
+9. `websnap_capture.py` waits for the page's load event, then up to 10s (`NETWORK_IDLE_TIMEOUT_MS`) for the network to go quiet (Playwright's `networkidle`), and captures anyway if it never does. Pages that keep polling, like CarMax, often never go quiet, and a hard `networkidle` wait used to fail on them after 30s.
+10. Outputs only the file path to stdout for piping
 
 ### Markdown extraction (`--format md`)
 
