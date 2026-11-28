@@ -10,7 +10,7 @@ websnap runs these files from it unmodified, and has no build step:
 | `extension/src/vendor/readability.js` | `Readability` (`@mozilla/readability`) |
 | `extension/src/vendor/turndown.js` | `TurndownService` (`turndown`) |
 | `extension/src/vendor/turndown-plugin-gfm.js` | `turndownPluginGfm` (`turndown-plugin-gfm`) |
-| `extension/src/lib/markdown-core.js` | `FDMarkdown.pageToMarkdown(doc, { prepareContainer })` |
+| `extension/src/lib/markdown-core.js` | `FDMarkdown` (`pageToMarkdown`, `composeDocument`) |
 
 Library versions, licenses, and sources are in the submodule's
 `extension/src/vendor/README.md`.
@@ -26,11 +26,12 @@ or `class` would not.
 
 `markdown-core.js` does all of the extraction and conversion and returns the
 Markdown body with no header. `websnap_markdown.js` adds only websnap's title
-fallback and YAML frontmatter. websnap passes no `prepareContainer` hook, so
-images keep their absolute URLs (the extension inlines them).
+fallback and YAML frontmatter. websnap calls `FDMarkdown.pageToMarkdown(document)`
+with no options, so images keep their absolute URLs (the extension inlines them).
 
-freezedry-webpage keeps these four paths stable for websnap. If one moves
-upstream, update `MARKDOWN_SCRIPTS` in `websnap_capture.py`.
+freezedry-webpage keeps these four paths and the no-options call stable for
+websnap; its `LIBRARY.md` is the contract. If a path moves upstream, update
+`MARKDOWN_SCRIPTS` in `websnap_capture.py`.
 
 ## Updating
 
