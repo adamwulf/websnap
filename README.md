@@ -10,9 +10,15 @@ A simple command-line tool for taking screenshots of web pages.
    shot-scraper install  # installs Chromium
    ```
 
-2. Add to your PATH:
+2. Clone the repo with its submodule (the `freezedry-webpage` Markdown pipeline used by `--format md`):
    ```bash
-   export PATH=$PATH:/path/to/snapweb/
+   git clone --recurse-submodules https://github.com/adamwulf/websnap.git
+   ```
+   In a clone made without `--recurse-submodules`, or after a `git pull` that changes the submodule, run `git submodule update --init`.
+
+3. Add to your PATH:
+   ```bash
+   export PATH=$PATH:/path/to/websnap/
    ```
 
 ## Usage
@@ -93,7 +99,7 @@ Screenshots are saved to `/tmp/{filename}.png` (or, with `--format md`, Markdown
 
 ### Markdown format
 
-`--format md` extracts the page's main content and converts it to GitHub-flavored Markdown. It uses [Mozilla Readability](https://github.com/mozilla/readability) (the Firefox Reader View extractor) plus [Turndown](https://github.com/mixmark-io/turndown) with the GFM plugin — the same libraries the `freezedry-webpage` extension uses, so article output matches that tool.
+`--format md` extracts the page's main content and converts it to GitHub-flavored Markdown. It runs the Markdown pipeline of the [freezedry-webpage](https://github.com/adamwulf/freezedry-webpage) extension, unmodified, from a git submodule, so its output matches that tool. The pipeline uses [Mozilla Readability](https://github.com/mozilla/readability) (the Firefox Reader View extractor) plus [Turndown](https://github.com/mixmark-io/turndown) with the GFM plugin. See `vendor/README.md` for how to update it.
 
 Pages that read like a prose article are extracted with Readability. Anything else — a dashboard, a list, an app screen — takes a full-page fallback: the whole rendered `<body>` is converted after dropping everything the browser does not actually paint (`display:none` from any stylesheet, not just `[hidden]`), plus scripts, styles, navigation landmarks, and interactive controls. The fallback never returns empty. Images keep their absolute URLs (they are not inlined).
 

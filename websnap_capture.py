@@ -9,6 +9,7 @@ systems (Akamai, Cloudflare, etc.) expect from a real browser.
 import argparse
 import json
 import os
+import shlex
 import sys
 from pathlib import Path
 
@@ -49,17 +50,23 @@ DEFAULT_USER_AGENT = (
     f"Chrome/{CHROME_VERSION}.0.0.0 Safari/537.36"
 )
 
-# Directory holding this script, the vendor/ libraries, and websnap_markdown.js.
+# Directory holding this script, websnap_markdown.js, and vendor/.
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
+# The freezedry-webpage extension's sources, from the git submodule at
+# vendor/freezedry-webpage (see vendor/README.md). websnap runs its Markdown
+# core and vendored libraries unmodified.
+FREEZEDRY_SRC = os.path.join(SCRIPT_DIR, "vendor", "freezedry-webpage", "extension", "src")
+
 # Classic scripts injected (in order) into the rendered page for --markdown: the
-# three vendored libraries define the Readability / TurndownService /
-# turndownPluginGfm globals, then websnap_markdown.js defines
-# window.__websnapExtractMarkdown() against them. See vendor/README.md.
+# three libraries define the Readability / TurndownService / turndownPluginGfm
+# globals, markdown-core.js defines FDMarkdown against them, and
+# websnap_markdown.js defines window.__websnapExtractMarkdown() on top of it.
 MARKDOWN_SCRIPTS = [
-    os.path.join(SCRIPT_DIR, "vendor", "readability.js"),
-    os.path.join(SCRIPT_DIR, "vendor", "turndown.js"),
-    os.path.join(SCRIPT_DIR, "vendor", "turndown-plugin-gfm.js"),
+    os.path.join(FREEZEDRY_SRC, "vendor", "readability.js"),
+    os.path.join(FREEZEDRY_SRC, "vendor", "turndown.js"),
+    os.path.join(FREEZEDRY_SRC, "vendor", "turndown-plugin-gfm.js"),
+    os.path.join(FREEZEDRY_SRC, "lib", "markdown-core.js"),
     os.path.join(SCRIPT_DIR, "websnap_markdown.js"),
 ]
 
@@ -117,6 +124,18 @@ def main():
                              "server-rendered HTML before any client hydration)")
 
     args = parser.parse_args()
+
+    # --markdown needs the freezedry-webpage submodule. A clone made without
+    # --recurse-submodules, or an older clone updated with a plain pull, has an
+    # empty vendor/freezedry-webpage, so say how to fix that up front.
+    if args.markdown:
+        missing = [path for path in MARKDOWN_SCRIPTS if not os.path.isfile(path)]
+        if missing:
+            print("Markdown extraction failed: " + missing[0] + " not found.\n"
+                  "Check out the freezedry-webpage submodule with:\n"
+                  "  cd " + shlex.quote(SCRIPT_DIR) + " && git submodule update --init",
+                  file=sys.stderr)
+            sys.exit(1)
 
     with sync_playwright() as p:
         launch_opts = {
@@ -187,16 +206,17 @@ def main():
         # full-page fallback's getClientRects()/getComputedStyle checks see real
         # layout.
         if args.markdown:
-            # Inject the vendored libraries + extractor over the debugger's
-            # evaluate channel (indirect eval to define their globals) rather
-            # than as <script> tags. This runs even when the page's own
-            # JavaScript is disabled (--no-js) — add_script_tag scripts would
-            # not — and is not subject to the page's CSP.
+            # Inject the libraries, the Markdown core, and websnap's wrapper over
+            # the debugger's evaluate channel (indirect eval to define their
+            # globals) rather than as <script> tags. This runs even when the
+            # page's own JavaScript is disabled (--no-js) — add_script_tag
+            # scripts would not — and is not subject to the page's CSP.
+            # __websnapExtractMarkdown returns a Promise; page.evaluate awaits it.
             #
-            # Wrap injection + extraction so a load-time fault (a missing/broken
-            # vendored file leaving window.__websnapExtractMarkdown undefined)
-            # surfaces the same clean "Markdown extraction failed" message as a
-            # runtime failure, not a raw Playwright traceback.
+            # Wrap injection + extraction so a load-time fault (a broken script
+            # leaving window.__websnapExtractMarkdown undefined) surfaces the
+            # same clean "Markdown extraction failed" message as a runtime
+            # failure, not a raw Playwright traceback.
             try:
                 for script_path in MARKDOWN_SCRIPTS:
                     with open(script_path, "r", encoding="utf-8") as handle:

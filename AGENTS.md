@@ -11,6 +11,7 @@ Each invocation spawns a fresh browser instance—no state (cookies, localStorag
 ## Dependencies
 
 - `shot-scraper` - Python tool (install via `pipx install shot-scraper`). websnap uses shot-scraper's bundled Playwright and Python venv rather than calling shot-scraper directly.
+- `freezedry-webpage` - git submodule at `vendor/freezedry-webpage`, pinned to one commit, which supplies the Markdown pipeline for `--format md`. Clone with `--recurse-submodules`, or run `git submodule update --init` in an existing clone. See `vendor/README.md` for how to update it.
 
 ## Usage
 
@@ -28,8 +29,8 @@ websnap page.html --format md --base-url https://example.com/blog/post
 Files:
 - `websnap` (bash) — CLI interface, argument parsing, orchestration
 - `websnap_capture.py` (Python) — Playwright-based capture with realistic HTTP headers
-- `websnap_markdown.js` — in-page Markdown extraction pipeline (used by `--format md`)
-- `vendor/` — third-party libraries injected for Markdown extraction (Readability, Turndown, Turndown GFM plugin); see `vendor/README.md` for versions/provenance
+- `websnap_markdown.js` — websnap's in-page wrapper around freezedry-webpage's Markdown core (used by `--format md`): title fallback and YAML frontmatter
+- `vendor/freezedry-webpage/` — git submodule of the freezedry-webpage extension; websnap injects its Markdown core and its vendored Readability, Turndown, and Turndown GFM plugin, unmodified. See `vendor/README.md`
 - `tests/test_fetch.py` — live checks that websnap still loads a list of real sites (HTTP 200 plus expected page text); run `python3 tests/test_fetch.py` after any change to the user-agent, headers, or launch flags
 
 Flow:
@@ -46,13 +47,18 @@ Flow:
 
 ### Markdown extraction (`--format md`)
 
-After the page renders, `websnap_capture.py` reads the three `vendor/` libraries plus `websnap_markdown.js` and injects each over the debugger's evaluate channel — `page.evaluate("(src) => { (0, eval)(src); }", source)` — rather than as `<script>` tags. This matters for two reasons: it is not subject to the page's CSP, and it still runs when the page's own JavaScript is disabled (`--no-js`), which `add_script_tag` would not. It then calls `window.__websnapExtractMarkdown()` via `page.evaluate` and writes the returned string to the `.md` file. The pipeline is a port of the `freezedry-webpage` extension's `export-markdown.js`, so article output matches that tool:
-- Output starts with a YAML frontmatter block (`title`, `url`, `date` = fetch time, and `author` when Readability found a byline). Strings are double-quoted and escaped so a `:`/`"`/newline can't break the block.
+After the page renders, `websnap_capture.py` reads five classic scripts (`MARKDOWN_SCRIPTS`) and injects each over the debugger's evaluate channel — `page.evaluate("(src) => { (0, eval)(src); }", source)` — rather than as `<script>` tags. This matters for two reasons: it is not subject to the page's CSP, and it still runs when the page's own JavaScript is disabled (`--no-js`), which `add_script_tag` would not. The scripts are, in order: the submodule's `extension/src/vendor/{readability,turndown,turndown-plugin-gfm}.js`, its `extension/src/lib/markdown-core.js` (defines `FDMarkdown`), and `websnap_markdown.js`. It then calls `window.__websnapExtractMarkdown()` via `page.evaluate` (which awaits the Promise it returns) and writes the returned string to the `.md` file. If the submodule is not checked out, `--markdown` exits before launching the browser with a message naming `git submodule update --init`.
+
+websnap runs the extension's own Markdown core, so a fix there reaches websnap when the submodule is updated. Do not copy or port its logic into this repo. `FDMarkdown.pageToMarkdown(document)` does the extraction and conversion and returns `{ body, title, byline, mode, articleTextLength }`, with no header:
 - `isProbablyReaderable` gate decides article vs. full-page path (keeps Readability away from list/dashboard pages it would mangle).
-- Article path: `Readability` on a document clone; if the extracted text is under `MIN_ARTICLE_CHARS` (500) the pick counts as blank and falls through.
+- Article path: `Readability` on a document clone with the site-wide header and footer landmarks removed; if the extracted text is under `MIN_ARTICLE_CHARS` (500) the pick counts as blank and falls through.
 - Full-page fallback: clone the `<body>`, drop every element the browser does not actually paint (`getClientRects()`/computed style — `display:none` from any stylesheet, not just `[hidden]`), then strip scripts/styles, `<nav>`/`role=navigation`, and interactive controls, and absolutize URLs. Never returns empty.
 - Both paths convert with Turndown (atx headings, fenced code, `hr: ---`, `bulletListMarker: -`) + the GFM plugin.
-- Unlike the extension, images are **not** inlined — they keep absolute URLs, which are `file://` URLs for a local file with no `--base-url` (websnap is text-first).
+
+`websnap_markdown.js` adds only what websnap does differently from the extension:
+- Output starts with a YAML frontmatter block (`title`, `url`, `date` = fetch time, and `author` when Readability found a byline). Strings are double-quoted and escaped so a `:`/`"`/newline can't break the block.
+- The title falls back to the hostname, then to a local file's name, when the page has none.
+- Unlike the extension, images are **not** inlined (websnap passes no `prepareContainer` hook) — they keep absolute URLs, which are `file://` URLs for a local file with no `--base-url` (websnap is text-first).
 
 ### `--no-js`
 

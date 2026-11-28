@@ -1,33 +1,65 @@
-# Vendored bundles
+# Vendored code
 
-Third-party JavaScript that `websnap` injects into the rendered page when
-producing Markdown (`--format md`). Committed as-is — websnap has no build step
-and loads nothing from a CDN at runtime.
+`vendor/freezedry-webpage` is a git submodule of
+[adamwulf/freezedry-webpage](https://github.com/adamwulf/freezedry-webpage),
+the Chrome extension whose "Export as Markdown" websnap's `--format md` shares.
+websnap runs these files from it unmodified, and has no build step:
 
-`websnap_capture.py` injects these three files after the page has rendered by
-reading each and evaluating it over the debugger's evaluate channel
-(`page.evaluate("(src) => { (0, eval)(src); }", source)`), then runs
-`websnap_markdown.js` against the globals they define (`Readability`,
-`TurndownService`, `turndownPluginGfm`). Each file is a **classic script** whose
-top-level declaration becomes a global under indirect `eval`. This channel is not
+| File in the submodule | Defines |
+|---|---|
+| `extension/src/vendor/readability.js` | `Readability` (`@mozilla/readability`) |
+| `extension/src/vendor/turndown.js` | `TurndownService` (`turndown`) |
+| `extension/src/vendor/turndown-plugin-gfm.js` | `turndownPluginGfm` (`turndown-plugin-gfm`) |
+| `extension/src/lib/markdown-core.js` | `FDMarkdown.pageToMarkdown(doc, { prepareContainer })` |
+
+Library versions, licenses, and sources are in the submodule's
+`extension/src/vendor/README.md`.
+
+`websnap_capture.py` reads these four files, then `websnap_markdown.js`, and
+evaluates each one over the debugger's evaluate channel
+(`page.evaluate("(src) => { (0, eval)(src); }", source)`). This channel is not
 subject to the page's CSP and still runs when the page's own JavaScript is
-disabled (`--no-js`) — a `<script>` tag would not.
+disabled (`--no-js`). A `<script>` tag would not. Each file is a classic
+script, so its top-level `var`/`function` declarations, or its assignment to
+`globalThis`, become globals under indirect `eval`. A top-level `const`, `let`,
+or `class` would not.
 
-| File | Package | Version | License | Source |
-|---|---|---|---|---|
-| `readability.js` | `@mozilla/readability` | 0.6.0 | Apache-2.0 | `unpkg.com/@mozilla/readability@0.6.0/Readability.js` |
-| `turndown.js` | `turndown` | 7.2.4 | MIT | `unpkg.com/turndown@7.2.4/dist/turndown.js` |
-| `turndown-plugin-gfm.js` | `turndown-plugin-gfm` | 1.0.2 | MIT | `unpkg.com/turndown-plugin-gfm@1.0.2/dist/turndown-plugin-gfm.js` |
+`markdown-core.js` does all of the extraction and conversion and returns the
+Markdown body with no header. `websnap_markdown.js` adds only websnap's title
+fallback and YAML frontmatter. websnap passes no `prepareContainer` hook, so
+images keep their absolute URLs (the extension inlines them).
 
-These are the same files (same versions, downloaded verbatim from unpkg) used by
-the `freezedry-webpage` Chrome extension's Markdown export, so websnap's Markdown
-matches that extension's output for the article path. (websnap keeps images as
-absolute remote URLs instead of inlining them, so image-heavy pages differ.)
+freezedry-webpage keeps these four paths stable for websnap. If one moves
+upstream, update `MARKDOWN_SCRIPTS` in `websnap_capture.py`.
 
-Note: `readability.js` does **not** ship `isProbablyReaderable`; that reader-mode
-gate is ported into `websnap_markdown.js` directly.
+## Updating
 
-**If you upgrade them**, keep the same download sources, update the version table
-above, and re-check that each file still defines its global when run as a classic
-script (Readability's file, for instance, is a bare `function Readability(...)`
-plus a CommonJS guard that stays inert in the browser).
+The submodule is pinned to one freezedry-webpage commit. To move it to the
+latest `main`:
+
+```bash
+git submodule update --remote vendor/freezedry-webpage
+git add vendor/freezedry-webpage
+git commit -m "Update freezedry-webpage to <short sha>"
+```
+
+Before committing, run `--format md` on a few pages (an article, a list page,
+and a local file) to check the output.
+
+## Checking it out
+
+A fresh clone needs the submodule too:
+
+```bash
+git clone --recurse-submodules https://github.com/adamwulf/websnap.git
+```
+
+In an existing clone, including after a `git pull` that adds or moves the
+submodule, run:
+
+```bash
+git submodule update --init
+```
+
+Without it, `--format md` exits with a message saying to run that command.
+Screenshots and `-r` don't use the submodule.
