@@ -38,13 +38,21 @@ The submodule is pinned to one freezedry-webpage commit. To move it to the
 latest `main`:
 
 ```bash
-git submodule update --remote vendor/freezedry-webpage
+git submodule update --init --remote vendor/freezedry-webpage
 git add vendor/freezedry-webpage
 git commit -m "Update freezedry-webpage to <short sha>"
 ```
 
-Before committing, run `--format md` on a few pages (an article, a list page,
-and a local file) to check the output.
+(`--init` matters in a fresh clone or worktree, where the submodule is not
+checked out yet and `--remote` alone does nothing.)
+
+Before committing:
+- Run `--format md` on a few pages (an article, a list page, and a local file)
+  to check the output.
+- If upstream changed what the Markdown looks like, or which pages take the
+  article or full-page path, update the "Markdown format" section of
+  `README.md`, which describes that behavior for users.
+- If upstream moved any of the four files above, update `MARKDOWN_SCRIPTS`.
 
 ## Checking it out
 
@@ -54,12 +62,16 @@ A fresh clone needs the submodule too:
 git clone --recurse-submodules https://github.com/adamwulf/websnap.git
 ```
 
-In an existing clone, including after a `git pull` that adds or moves the
-submodule, run:
+In an existing clone, run this after any `git pull` that adds the submodule or
+changes its pinned commit:
 
 ```bash
 git submodule update --init
 ```
 
-Without it, `--format md` exits with a message saying to run that command.
-Screenshots and `-r` don't use the submodule.
+A plain `git pull` does not move the submodule, so until you run that,
+`--format md` keeps running the freezedry-webpage commit you already have, with
+no warning. `git config submodule.recurse true` makes `git pull` update it for
+you. Only when the submodule was never checked out does `--format md` exit with
+a message saying to run that command. Screenshots and `-r` don't use the
+submodule.

@@ -14,7 +14,7 @@ A simple command-line tool for taking screenshots of web pages.
    ```bash
    git clone --recurse-submodules https://github.com/adamwulf/websnap.git
    ```
-   In a clone made without `--recurse-submodules`, or after a `git pull` that changes the submodule, run `git submodule update --init`.
+   In a clone made without `--recurse-submodules`, or after a `git pull` that changes the submodule, run `git submodule update --init`. A plain `git pull` leaves the old submodule commit checked out, so `--format md` would keep running the older code.
 
 3. Add to your PATH:
    ```bash
